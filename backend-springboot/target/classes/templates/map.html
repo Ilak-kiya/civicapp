@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Civic Issues Map</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        #map { height: 100vh; width: 100%; }
+        body { margin: 0; padding: 0; font-family: Arial, sans-serif; }
+        .info-window { max-width: 300px; }
+        .issue-title { font-weight: bold; margin-bottom: 5px; }
+        .issue-status { padding: 2px 8px; border-radius: 12px; font-size: 12px; }
+        .status-pending { background: #FF9500; color: white; }
+        .status-in_progress { background: #007AFF; color: white; }
+        .status-resolved { background: #34C759; color: white; }
+        .status-escalated { background: #FF3B30; color: white; }
+    </style>
+</head>
+<body>
+    <div id="map"></div>
+    
+    <script>
+        let map;
+        let markers = [];
+        
+        function initMap() {
+            map = new google.maps.Map(document.getElementById('map'), {
+                zoom: 12,
+                center: { lat: 40.7128, lng: -74.0060 }
+            });
+            
+            loadIssues();
+            setInterval(loadIssues, 30000);
+        }
+        
+        function loadIssues() {
+            fetch('/api/issues')
+                .then(response => response.json())
+                .then(issues => {
+                    clearMarkers();
+                    issues.forEach(issue => addMarker(issue));
+                })
+                .catch(error => console.error('Error loading issues:', error));
+        }
+        
+        function addMarker(issue) {
+            const position = { 
+                lat: issue.locationLat, 
+                lng: issue.locationLong 
+            };
+            
+            const marker = new google.maps.Marker({
+                position: position,
+                map: map,
+                title: issue.title,
+                icon: getMarkerIcon(issue.status)
+            });
+            
+            const infoWindow = new google.maps.InfoWindow({
+                content: createInfoWindowContent(issue)
+            });
+            
+            marker.addListener('click', () => {
+                infoWindow.open(map, marker);
+            });
+            
+            markers.push(marker);
+        }
+        
+        function getMarkerIcon(status) {
+            const colors = {
+                'pending': '#FF9500',
+                'in_progress': '#007AFF', 
+                'resolved': '#34C759',
+                'escalated': '#FF3B30'
+            };
+            
+            return {
+                path: google.maps.SymbolPath.CIRCLE,
+                scale: 8,
+                fillColor: colors[status] || '#8E8E93',
+                fillOpacity: 1,
+                strokeWeight: 2,
+                strokeColor: '#FFFFFF'
+            };
+        }
+        
+        function createInfoWindowContent(issue) {
+            return `
+                <div class="info-window">
+                    <div class="issue-title">${issue.title}</div>
+                    <div class="issue-status status-${issue.status}">${issue.status.replace('_', ' ')}</div>
+                    <p>${issue.description}</p>
+                    <small>
+                        <strong>Category:</strong> ${issue.categoryName || 'Other'}<br>
+                        <strong>Votes:</strong> ${issue.voteCount}<br>
+                        <strong>Reported:</strong> ${new Date(issue.createdAt).toLocaleDateString()}
+                    </small>
+                </div>
+            `;
+        }
+        
+        function clearMarkers() {
+            markers.forEach(marker => marker.setMap(null));
+            markers = [];
+        }
+    </script>
+    
+    <script async defer 
+        src="https://maps.googleapis.com/maps/api/js?key=AIzaSyBOti4mM-6x9WDnZIjIeyEU21OpBXqWBgw&callback=initMap">
+    </script>
+</body>
+</html>
