@@ -1,0 +1,55 @@
+{
+  "expo": {
+    "name": "CivicApp",
+    "slug": "civic-app",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "civicapp",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.civic.app",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "This app uses your location to detect nearby civic issues.",
+        "NSCameraUsageDescription": "This app uses your camera to take photos of civic issues.",
+        "NSPhotoLibraryUsageDescription": "This app accesses your photo library to attach images to reports."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#007AFF"
+      },
+      "package": "com.civic.app",
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "CAMERA",
+        "READ_EXTERNAL_STORAGE"
+      ]
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "static"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Allow CivicApp to use your location."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow CivicApp to access your photos.",
+          "cameraPermission": "Allow CivicApp to use your camera."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
