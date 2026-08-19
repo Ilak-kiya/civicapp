@@ -1,10 +1,14 @@
 package com.civic.service;
 
+import com.civic.enums.Role;
 import com.civic.model.Category;
 import com.civic.model.Department;
+import com.civic.model.User;
 import com.civic.repository.CategoryRepository;
 import com.civic.repository.DepartmentRepository;
+import com.civic.repository.UserRepository;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -12,14 +16,29 @@ public class DataSeeder implements CommandLineRunner {
 
     private final CategoryRepository categoryRepo;
     private final DepartmentRepository departmentRepo;
+    private final UserRepository userRepo;
+    private final PasswordEncoder passwordEncoder;
 
-    public DataSeeder(CategoryRepository categoryRepo, DepartmentRepository departmentRepo) {
+    public DataSeeder(CategoryRepository categoryRepo, DepartmentRepository departmentRepo,
+                      UserRepository userRepo, PasswordEncoder passwordEncoder) {
         this.categoryRepo = categoryRepo;
         this.departmentRepo = departmentRepo;
+        this.userRepo = userRepo;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Override
     public void run(String... args) {
+        if (!userRepo.existsByEmail("admin@civic.gov.in")) {
+            userRepo.save(User.builder()
+                    .name("Admin")
+                    .email("admin@civic.gov.in")
+                    .password(passwordEncoder.encode("Admin@123"))
+                    .role(Role.ADMIN)
+                    .active(true)
+                    .build());
+        }
+
         if (categoryRepo.count() > 0) return;
 
         // Create departments

@@ -7,8 +7,8 @@ import { useAuth } from '../../contexts/AuthContext';
 import { apiService } from '../../services/api';
 import { Issue } from '../../types';
 
-const statusColor = { pending: '#FF9500', in_progress: '#007AFF', resolved: '#34C759' };
-const statusLabel = { pending: 'Pending', in_progress: 'In Progress', resolved: 'Resolved' };
+const statusColor: Record<string, string> = { pending: '#FF9500', in_progress: '#007AFF', resolved: '#34C759', rejected: '#FF3B30' };
+const statusLabel: Record<string, string> = { pending: 'Pending', in_progress: 'In Progress', resolved: 'Resolved', rejected: 'Rejected' };
 
 export default function HomeScreen() {
   const { user } = useAuth();

@@ -1,29 +1,38 @@
 import { User, Issue, Category, Comment } from '../types';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const API_BASE_URL = (process.env.EXPO_PUBLIC_BACKEND_URL || 'http://localhost:8080') + '/api';
+const API_BASE_URL =
+  (process.env.EXPO_PUBLIC_BACKEND_URL || 'http://localhost:8080') + '/api';
 
 class ApiService {
   private async getToken(): Promise<string | null> {
     try {
-      const data = await AsyncStorage.getItem('auth_token');
-      return data;
+      return await AsyncStorage.getItem('auth_token');
     } catch {
       return null;
     }
   }
 
-  private async request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  private async request<T>(
+    endpoint: string,
+    options: RequestInit = {},
+    requiresAuth: boolean = true
+  ): Promise<T> {
     const url = `${API_BASE_URL}${endpoint}`;
-    const token = await this.getToken();
 
+    const isMultipart = typeof FormData !== 'undefined' && options.body instanceof FormData;
     const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
-      ...(options.headers as Record<string, string>),
+      ...(isMultipart ? {} : { 'Content-Type': 'application/json' }),
+      ...(options.headers as Record<string, string> || {}),
     };
 
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
+    // Only attach JWT when the endpoint actually requires authentication.
+    if (requiresAuth) {
+      const token = await this.getToken();
+
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
     }
 
     const config: RequestInit = {
@@ -33,10 +42,17 @@ class ApiService {
 
     try {
       const response = await fetch(url, config);
+
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        throw new Error((errorData as any).message || (errorData as any).detail || `HTTP ${response.status}`);
+
+        throw new Error(
+          (errorData as any).message ||
+          (errorData as any).detail ||
+          `HTTP ${response.status}`
+        );
       }
+
       return await response.json();
     } catch (error) {
       console.error(`API request failed: ${endpoint}`, error);
@@ -44,25 +60,75 @@ class ApiService {
     }
   }
 
-  async login(email: string, password: string): Promise<{ success: boolean; user: User; token: string; message: string }> {
-    const res = await this.request<{ success: boolean; user: User; token: string; message: string }>('/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ email, password }),
-    });
+  // ============================================================
+  // AUTHENTICATION
+  // ============================================================
+
+  async login(
+    email: string,
+    password: string
+  ): Promise<{
+    success: boolean;
+    user: User;
+    token: string;
+    message: string;
+  }> {
+    const res = await this.request<{
+      success: boolean;
+      user: User;
+      token: string;
+      message: string;
+    }>(
+      '/auth/login',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          email,
+          password,
+        }),
+      },
+      false
+    );
+
     if (res.token) {
       await AsyncStorage.setItem('auth_token', res.token);
     }
+
     return res;
   }
 
-  async register(name: string, email: string, password: string): Promise<{ success: boolean; user: User; token: string; message: string }> {
-    const res = await this.request<{ success: boolean; user: User; token: string; message: string }>('/auth/register', {
-      method: 'POST',
-      body: JSON.stringify({ name, email, password }),
-    });
+  async register(
+    name: string,
+    email: string,
+    password: string
+  ): Promise<{
+    success: boolean;
+    user: User;
+    token: string;
+    message: string;
+  }> {
+    const res = await this.request<{
+      success: boolean;
+      user: User;
+      token: string;
+      message: string;
+    }>(
+      '/auth/register',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          name,
+          email,
+          password,
+        }),
+      },
+      false
+    );
+
     if (res.token) {
       await AsyncStorage.setItem('auth_token', res.token);
     }
+
     return res;
   }
 
@@ -70,101 +136,286 @@ class ApiService {
     await AsyncStorage.removeItem('auth_token');
   }
 
+  // ============================================================
+  // CATEGORIES
+  // ============================================================
+
   async getCategories(): Promise<Category[]> {
-    return this.request('/categories');
+    return this.request<Category[]>('/categories');
   }
 
-  async getIssues(params?: { lat?: number; lng?: number; radius?: number; category_id?: string; limit?: number }): Promise<Issue[]> {
+  // ============================================================
+  // ISSUES
+  // ============================================================
+
+  /**
+   * Public issue feed.
+   *
+   * Backend SecurityConfig:
+   * GET /api/issues and GET /api/issues/** -> permitAll()
+   *
+   * Therefore we deliberately do NOT send the stored JWT here.
+   */
+  async getIssues(params?: {
+    lat?: number;
+    lng?: number;
+    radius?: number;
+    category_id?: string;
+    limit?: number;
+  }): Promise<Issue[]> {
     const queryParams = new URLSearchParams();
-    if (params?.lat) queryParams.append('lat', params.lat.toString());
-    if (params?.lng) queryParams.append('lng', params.lng.toString());
-    if (params?.radius) queryParams.append('radius', params.radius.toString());
-    if (params?.category_id) queryParams.append('category_id', params.category_id);
-    if (params?.limit) queryParams.append('limit', params.limit.toString());
+
+    if (params?.lat !== undefined) {
+      queryParams.append('lat', params.lat.toString());
+    }
+
+    if (params?.lng !== undefined) {
+      queryParams.append('lng', params.lng.toString());
+    }
+
+    if (params?.radius !== undefined) {
+      queryParams.append('radius', params.radius.toString());
+    }
+
+    if (params?.category_id) {
+      queryParams.append('category_id', params.category_id);
+    }
+
+    if (params?.limit !== undefined) {
+      queryParams.append('limit', params.limit.toString());
+    }
+
     const queryString = queryParams.toString();
-    return this.request(queryString ? `/issues?${queryString}` : '/issues');
+
+    const endpoint = queryString
+      ? `/issues?${queryString}`
+      : '/issues';
+
+    return this.request<Issue[]>(
+      endpoint,
+      {},
+      false
+    );
   }
 
   async getIssue(issueId: string): Promise<Issue> {
-    return this.request(`/issues/${issueId}`);
+    return this.request<Issue>(`/issues/${issueId}`);
   }
 
   async createIssue(data: {
-    title: string; description: string; categoryId: string;
-    imageBase64?: string; locationLat: number; locationLong: number;
-    address?: string; userId: string;
-  }): Promise<{ success: boolean; issue: Issue; message: string }> {
-    return this.request('/issues', { method: 'POST', body: JSON.stringify(data) });
+    title: string;
+    description: string;
+    categoryId: string;
+    imageBase64?: string;
+    locationLat: number;
+    locationLong: number;
+    address?: string;
+    userId: string;
+  }): Promise<{
+    success: boolean;
+    issue: Issue;
+    message: string;
+  }> {
+    return this.request(
+      '/issues',
+      {
+        method: 'POST',
+        body: JSON.stringify(data),
+      },
+      true
+    );
   }
 
-  async voteIssue(issueId: string, userId: string): Promise<{ success: boolean; voted: boolean; message: string }> {
-    return this.request(`/issues/${issueId}/vote`, { method: 'POST', body: JSON.stringify({ userId }) });
+  async analyzeImage(uri: string): Promise<{
+    success: boolean;
+    category: string;
+    confidence: number;
+    authenticityStatus: string;
+    authenticityRisk: number;
+    reuseDetected: boolean;
+    aiSource?: string;
+    detectionSource?: string;
+  }> {
+    const formData = new FormData();
+    formData.append('image', { uri, name: 'issue-image.jpg', type: 'image/jpeg' } as any);
+    return this.request('/issues/analyze-image', {
+      method: 'POST',
+      body: formData,
+    }, true);
   }
+
+  async voteIssue(
+    issueId: string,
+    userId: string
+  ): Promise<{
+    success: boolean;
+    voted: boolean;
+    message: string;
+  }> {
+    return this.request(
+      `/issues/${issueId}/vote`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          userId,
+        }),
+      },
+      true
+    );
+  }
+
+  // ============================================================
+  // COMMENTS
+  // ============================================================
 
   async getComments(issueId: string): Promise<Comment[]> {
-    return this.request(`/issues/${issueId}/comments`);
+    return this.request<Comment[]>(
+      `/issues/${issueId}/comments`
+    );
   }
 
-  async addComment(issueId: string, message: string, userId: string): Promise<{ success: boolean; comment: Comment; message: string }> {
-    return this.request(`/issues/${issueId}/comments`, { method: 'POST', body: JSON.stringify({ issueId, message, userId }) });
+  async addComment(
+    issueId: string,
+    message: string,
+    userId: string
+  ): Promise<{
+    success: boolean;
+    comment: Comment;
+    message: string;
+  }> {
+    return this.request(
+      `/issues/${issueId}/comments`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          issueId,
+          message,
+          userId,
+        }),
+      },
+      true
+    );
   }
 
   async getUserIssues(userId: string): Promise<Issue[]> {
-    return this.request(`/issues?userId=${userId}`);
+    return this.request<Issue[]>(
+      `/issues?userId=${userId}`,
+      {},
+      true
+    );
   }
 
-  // ─── Complaint Endpoints (New) ─────────────────────────────
+  // ============================================================
+  // COMPLAINT ENDPOINTS
+  // ============================================================
 
   async submitComplaint(data: {
-    title: string; description: string;
-    imageBase64?: string; locationLat: number; locationLng: number;
+    title: string;
+    description: string;
+    imageBase64?: string;
+    locationLat: number;
+    locationLng: number;
     address?: string;
   }): Promise<any> {
-    return this.request('/complaints', { method: 'POST', body: JSON.stringify(data) });
+    return this.request(
+      '/complaints',
+      {
+        method: 'POST',
+        body: JSON.stringify(data),
+      },
+      true
+    );
   }
 
   async getMyComplaints(page: number = 0): Promise<any> {
-    return this.request(`/complaints/my?page=${page}&size=20`);
+    return this.request(
+      `/complaints/my?page=${page}&size=20`,
+      {},
+      true
+    );
   }
 
   async getComplaintById(id: string): Promise<any> {
-    return this.request(`/complaints/${id}`);
+    return this.request(
+      `/complaints/${id}`,
+      {},
+      true
+    );
   }
 
-  // ─── Officer Endpoints ─────────────────────────────────────
+  // ============================================================
+  // OFFICER ENDPOINTS
+  // ============================================================
 
   async getOfficerDashboard(): Promise<any> {
-    return this.request('/officer/dashboard');
+    return this.request(
+      '/officer/dashboard',
+      {},
+      true
+    );
   }
 
   async getAssignedComplaints(): Promise<any> {
-    return this.request('/officer/complaints');
+    return this.request(
+      '/officer/complaints',
+      {},
+      true
+    );
   }
 
-  async updateComplaintStatus(complaintId: string, data: {
-    status: string; remarks?: string; resolutionNote?: string; afterImageBase64?: string;
-  }): Promise<any> {
-    return this.request(`/officer/complaints/${complaintId}/status`, {
-      method: 'PATCH',
-      body: JSON.stringify(data),
-    });
+  async updateComplaintStatus(
+    complaintId: string,
+    data: {
+      status: string;
+      remarks?: string;
+      resolutionNote?: string;
+      afterImageBase64?: string;
+    }
+  ): Promise<any> {
+    return this.request(
+      `/officer/complaints/${complaintId}/status`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      },
+      true
+    );
   }
 
-  // ─── Admin Endpoints ───────────────────────────────────────
+  // ============================================================
+  // ADMIN ENDPOINTS
+  // ============================================================
 
   async getAllComplaints(page: number = 0): Promise<any> {
-    return this.request(`/admin/complaints?page=${page}&size=20`);
+    return this.request(
+      `/admin/complaints?page=${page}&size=20`,
+      {},
+      true
+    );
   }
 
   async getDashboardStats(): Promise<any> {
-    return this.request('/admin/dashboard');
+    return this.request(
+      '/admin/dashboard',
+      {},
+      true
+    );
   }
 
-  async assignComplaint(complaintId: string, officerId: string): Promise<any> {
-    return this.request(`/admin/complaints/${complaintId}/assign`, {
-      method: 'POST',
-      body: JSON.stringify({ officerId }),
-    });
+  async assignComplaint(
+    complaintId: string,
+    officerId: string
+  ): Promise<any> {
+    return this.request(
+      `/admin/complaints/${complaintId}/assign`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          officerId,
+        }),
+      },
+      true
+    );
   }
 }
 

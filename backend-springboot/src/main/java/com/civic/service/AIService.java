@@ -1,7 +1,6 @@
 package com.civic.service;
 
 import com.civic.model.Category;
-import com.civic.model.Department;
 import com.civic.repository.CategoryRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,6 +21,40 @@ public class AIService {
     private String aiServiceUrl;
 
     private final RestTemplate restTemplate = new RestTemplate();
+
+    /**
+     * Image-based civic issue classification.
+     * Tries external AI service first; falls back to a safe UNKNOWN result.
+     * Never throws — always returns a valid map.
+     */
+    public Map<String, Object> classifyIssueImage(String imageBase64) {
+        if (imageBase64 == null || imageBase64.isBlank()) {
+            return imageClassificationFallback();
+        }
+        try {
+            Map<String, Object> request = new HashMap<>();
+                request.put("image_base64", imageBase64);
+            Map<String, Object> response = restTemplate.postForObject(
+                    aiServiceUrl + "/classify-image", request, Map.class);
+            if (response != null && response.containsKey("category")) {
+                response.put("aiSource", "REAL_AI");
+                return response;
+            }
+        } catch (Exception e) {
+            log.warn("Image AI service unavailable: {}", e.getMessage());
+        }
+        return imageClassificationFallback();
+    }
+
+    private Map<String, Object> imageClassificationFallback() {
+        Map<String, Object> result = new HashMap<>();
+        result.put("category", "UNKNOWN");
+        result.put("confidence", 0.0);
+        result.put("department", "GENERAL");
+        result.put("isCivicIssue", false);
+        result.put("aiSource", "FALLBACK");
+        return result;
+    }
 
     /**
      * Classifies an issue description and returns a Category.

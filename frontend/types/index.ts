@@ -19,7 +19,7 @@ export interface Issue {
   title: string;
   description: string;
   category: string;
-  status: 'pending' | 'in_progress' | 'resolved';
+  status: 'pending' | 'in_progress' | 'resolved' | 'rejected';
   votes: number;
   image?: string;
   userVoted?: boolean;
@@ -27,6 +27,13 @@ export interface Issue {
   locationLong?: number;
   address?: string;
   created_at: string;
+  aiCategory?: string;
+  aiConfidence?: number;
+  imageHash?: string;
+  authenticityStatus?: string;
+  authenticityRisk?: number;
+  reuseDetected?: boolean;
+  aiProcessed?: boolean;
 }
 
 export interface Comment {

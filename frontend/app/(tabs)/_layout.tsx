@@ -16,12 +16,13 @@ export default function TabLayout() {
         name="report"
         options={{ title: 'Report', tabBarIcon: ({ color, size }) => <Ionicons name="add-circle" size={size} color={color} /> }}
       />
-      {isOfficer && (
-        <Tabs.Screen
-          name="officer"
-          options={{ title: 'Dashboard', tabBarIcon: ({ color, size }) => <Ionicons name="shield" size={size} color={color} /> }}
-        />
-      )}
+      <Tabs.Screen
+        name="officer"
+        options={isOfficer
+          ? { title: 'Dashboard', tabBarIcon: ({ color, size }) => <Ionicons name="shield" size={size} color={color} /> }
+          : { href: null }
+        }
+      />
       <Tabs.Screen
         name="community"
         options={{ title: 'Community', tabBarIcon: ({ color, size }) => <Ionicons name="people" size={size} color={color} /> }}

@@ -8,8 +8,8 @@ import { apiService } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { Issue } from '../../types';
 
-const statusColor = { pending: '#FF9500', in_progress: '#007AFF', resolved: '#34C759' };
-const statusLabel = { pending: 'Pending', in_progress: 'In Progress', resolved: 'Resolved' };
+const statusColor: Record<string, string> = { pending: '#FF9500', in_progress: '#007AFF', resolved: '#34C759', rejected: '#FF3B30' };
+const statusLabel: Record<string, string> = { pending: 'Pending', in_progress: 'In Progress', resolved: 'Resolved', rejected: 'Rejected' };
 const filters = ['All', 'Pending', 'In Progress', 'Resolved'];
 
 export default function CommunityScreen() {

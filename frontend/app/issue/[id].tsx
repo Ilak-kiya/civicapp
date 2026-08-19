@@ -10,8 +10,8 @@ import { apiService } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { Issue, Comment } from '../../types';
 
-const statusColor = { pending: '#FF9500', in_progress: '#007AFF', resolved: '#34C759' };
-const statusLabel = { pending: 'Pending', in_progress: 'In Progress', resolved: 'Resolved' };
+const statusColor: Record<string, string> = { pending: '#FF9500', in_progress: '#007AFF', resolved: '#34C759', rejected: '#FF3B30' };
+const statusLabel: Record<string, string> = { pending: 'Pending', in_progress: 'In Progress', resolved: 'Resolved', rejected: 'Rejected' };
 
 export default function IssueDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -99,7 +99,7 @@ export default function IssueDetailScreen() {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView showsVerticalScrollIndicator={false}>
           {issue.image ? (
-            <Image source={{ uri: `data:image/jpeg;base64,${issue.image}` }} style={styles.image} />
+            <Image source={{ uri: issue.image }} style={styles.image} />
           ) : (
             <View style={styles.imagePlaceholder}>
               <Ionicons name="image-outline" size={48} color="#C7C7CC" />

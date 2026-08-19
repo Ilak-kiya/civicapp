@@ -29,21 +29,56 @@ export default function ReportScreen() {
   const [locationLat, setLocationLat] = useState(0);
   const [locationLong, setLocationLong] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [aiResult, setAiResult] = useState<{
+    category: string;
+    confidence: number;
+    authenticityStatus: string;
+    reuseDetected: boolean;
+    detectionSource: string;
+  } | null>(null);
 
   useEffect(() => { getCurrentLocation(); }, []);
+
+  const analyzeImage = async (uri: string) => {
+    setAnalyzing(true);
+    setAiResult(null);
+    try {
+      const data = await apiService.analyzeImage(uri);
+      if (data.success) {
+        setAiResult({
+          category: data.category ?? 'UNKNOWN',
+          confidence: data.confidence ?? 0,
+          authenticityStatus: data.authenticityStatus ?? 'UNKNOWN',
+          reuseDetected: data.reuseDetected ?? false,
+          detectionSource: data.detectionSource ?? data.aiSource ?? 'FALLBACK',
+        });
+      }
+    } catch {
+      setAiResult({ category: 'Unknown', confidence: 0, authenticityStatus: 'UNKNOWN', reuseDetected: false, detectionSource: 'FALLBACK' });
+    } finally {
+      setAnalyzing(false);
+    }
+  };
 
   const takePhoto = async () => {
     const { status } = await ImagePicker.requestCameraPermissionsAsync();
     if (status !== 'granted') { Alert.alert('Permission needed', 'Camera permission is required'); return; }
     const result = await ImagePicker.launchCameraAsync({ allowsEditing: true, aspect: [4, 3], quality: 0.5 });
-    if (!result.canceled && result.assets[0]) setImageUri(result.assets[0].uri);
+    if (!result.canceled && result.assets[0]) {
+      setImageUri(result.assets[0].uri);
+      analyzeImage(result.assets[0].uri);
+    }
   };
 
   const pickImage = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') { Alert.alert('Permission needed', 'Gallery permission is required'); return; }
     const result = await ImagePicker.launchImageLibraryAsync({ allowsEditing: true, aspect: [4, 3], quality: 0.5 });
-    if (!result.canceled && result.assets[0]) setImageUri(result.assets[0].uri);
+    if (!result.canceled && result.assets[0]) {
+      setImageUri(result.assets[0].uri);
+      analyzeImage(result.assets[0].uri);
+    }
   };
 
   const getCurrentLocation = async () => {
@@ -110,7 +145,7 @@ export default function ReportScreen() {
           {imageUri ? (
             <View style={styles.imageContainer}>
               <Image source={{ uri: imageUri }} style={styles.image} />
-              <TouchableOpacity style={styles.removeButton} onPress={() => setImageUri(null)}>
+              <TouchableOpacity style={styles.removeButton} onPress={() => { setImageUri(null); setAiResult(null); }}>
                 <Ionicons name="close-circle" size={24} color="#FF3B30" />
               </TouchableOpacity>
             </View>
@@ -124,6 +159,44 @@ export default function ReportScreen() {
                 <Ionicons name="images" size={32} color="#007AFF" />
                 <Text style={styles.photoButtonText}>Gallery</Text>
               </TouchableOpacity>
+            </View>
+          )}
+          {analyzing && (
+            <View style={styles.aiCard}>
+              <ActivityIndicator size="small" color="#007AFF" />
+              <Text style={styles.aiAnalyzing}>Analyzing image...</Text>
+            </View>
+          )}
+          {!analyzing && aiResult && (
+            <View style={styles.aiCard}>
+              <Text style={styles.aiTitle}>🤖 AI Detection</Text>
+              <View style={styles.aiRow}>
+                <Text style={styles.aiLabel}>Detected Issue</Text>
+                <Text style={styles.aiValue}>{aiResult.category}</Text>
+              </View>
+              <View style={styles.aiRow}>
+                <Text style={styles.aiLabel}>Confidence</Text>
+                <Text style={[styles.aiValue, { color: aiResult.confidence >= 0.7 ? '#34C759' : aiResult.confidence >= 0.4 ? '#FF9500' : '#FF3B30' }]}>
+                  {Math.round(aiResult.confidence * 100)}%{aiResult.confidence < 0.4 ? ' — Low' : ''}
+                </Text>
+              </View>
+              <View style={styles.aiRow}>
+                <Text style={styles.aiLabel}>Image Check</Text>
+                <Text style={[styles.aiValue, {
+                  color: aiResult.reuseDetected ? '#FF9500'
+                    : aiResult.authenticityStatus === 'POSSIBLE_EDITED_OR_DOWNLOADED' ? '#FF3B30'
+                    : '#34C759'
+                }]}>
+                  {aiResult.reuseDetected ? 'Possible reused image'
+                    : aiResult.authenticityStatus === 'POSSIBLE_EDITED_OR_DOWNLOADED' ? 'Possible edited/downloaded'
+                    : aiResult.authenticityStatus === 'ORIGINAL_LIKELY' ? 'Original likely'
+                    : 'Unknown'}
+                </Text>
+              </View>
+              <View style={styles.aiRow}>
+                <Text style={styles.aiLabel}>Detection Source</Text>
+                <Text style={styles.aiValue}>{aiResult.detectionSource === 'REAL_AI' ? 'REAL AI' : 'FALLBACK'}</Text>
+              </View>
             </View>
           )}
         </View>
@@ -183,4 +256,10 @@ const styles = StyleSheet.create({
   locationText: { fontSize: 14, color: '#1C1C1E', flex: 1 },
   submitButton: { backgroundColor: '#007AFF', borderRadius: 16, padding: 18, margin: 20, alignItems: 'center' },
   submitText: { color: 'white', fontSize: 18, fontWeight: '700' },
+  aiCard: { marginTop: 12, backgroundColor: '#EFF6FF', borderRadius: 12, padding: 14, borderWidth: 1, borderColor: '#BFDBFE' },
+  aiTitle: { fontSize: 13, fontWeight: '700', color: '#1D4ED8', marginBottom: 10 },
+  aiRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
+  aiLabel: { fontSize: 13, color: '#374151', fontWeight: '500' },
+  aiValue: { fontSize: 13, fontWeight: '700', color: '#1C1C1E' },
+  aiAnalyzing: { fontSize: 13, color: '#007AFF', marginLeft: 8, fontWeight: '500' },
 });

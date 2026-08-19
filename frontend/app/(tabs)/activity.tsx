@@ -8,9 +8,9 @@ import { useAuth } from '../../contexts/AuthContext';
 import { apiService } from '../../services/api';
 import { Issue } from '../../types';
 
-const statusColor = { pending: '#FF9500', in_progress: '#007AFF', resolved: '#34C759' };
-const statusLabel = { pending: 'Pending', in_progress: 'In Progress', resolved: 'Resolved' };
-const statusIcon = { pending: 'time-outline', in_progress: 'construct-outline', resolved: 'checkmark-circle-outline' } as const;
+const statusColor: Record<string, string> = { pending: '#FF9500', in_progress: '#007AFF', resolved: '#34C759', rejected: '#FF3B30' };
+const statusLabel: Record<string, string> = { pending: 'Pending', in_progress: 'In Progress', resolved: 'Resolved', rejected: 'Rejected' };
+const statusIcon: Record<string, any> = { pending: 'time-outline', in_progress: 'construct-outline', resolved: 'checkmark-circle-outline', rejected: 'close-circle-outline' };
 
 export default function ActivityScreen() {
   const { user } = useAuth();
